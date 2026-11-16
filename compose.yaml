@@ -1,0 +1,89 @@
+name: ringfour-virtual
+
+# Device-side stack only. The API is reached through PLATFORM_API_URL and is
+# not built, imported, or linked into any of these images.
+services:
+  agent:
+    image: ringfour-agent:local
+    build:
+      context: ../ringfour-agent
+      dockerfile: docker/Dockerfile
+      additional_contexts:
+        sdk: ../ringfour-sdk
+    environment:
+      ROS_DOMAIN_ID: "187"
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      ROS_LOCALHOST_ONLY: "0"
+      HOME: /var/lib/ringfour
+      ROS_HOME: /var/lib/ringfour/.ros
+      ROS_LOG_DIR: /var/lib/ringfour/.ros/log
+      RINGFOUR_STATE: /var/lib/ringfour/state
+    command:
+      - agent
+      - --profile
+      - /etc/ringfour/profile.yaml
+      - --socket
+      - /run/robocore/agent.sock
+      - --audit-dir
+      - /var/lib/ringfour/audit
+      - --state-dir
+      - /var/lib/ringfour/state
+    volumes:
+      - ./dependencies/base101/profiles/base101.yaml:/etc/ringfour/profile.yaml:ro
+      - agent-state:/var/lib/ringfour
+      - agent-socket:/run/robocore
+    ports:
+      - "127.0.0.1:10101:10101"
+    restart: unless-stopped
+    networks: [base101]
+
+  runner:
+    image: ringfour-runner:local
+    build:
+      context: ../platform/apps/runner
+      dockerfile: Dockerfile
+    environment:
+      RUNNER_AUTH_TOKEN: ${RUNNER_AUTH_TOKEN:?Run ./up.sh to create the local token}
+      RUNNER_STAGE_DIR: /staged
+      RUNNER_LOGBOOK_URL: http://daemon:8081
+    volumes:
+      - runner-data:/data
+      - staged-data:/staged:ro
+      - agent-socket:/run/robocore:ro
+    expose: ["8082"]
+    restart: unless-stopped
+    networks: [base101]
+
+  daemon:
+    image: ringfour-daemon:local
+    build:
+      context: ../platform/apps/daemon
+      dockerfile: Dockerfile
+    environment:
+      DAEMON_DB_PATH: /data/ringfour.db
+      RUNNER_URL: http://runner:8082
+      RUNNER_AUTH_TOKEN: ${RUNNER_AUTH_TOKEN:?Run ./up.sh to create the local token}
+      RUNNER_STAGE_DIR: /staged
+      PLATFORM_API_URL: ${PLATFORM_API_URL:-http://host.docker.internal:8080}
+      RINGFOUR_STATUS_HOST: 0.0.0.0
+    volumes:
+      - daemon-data:/data
+      - staged-data:/staged
+    ports:
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8083:8083"
+    depends_on: [runner]
+    restart: unless-stopped
+    networks: [base101]
+
+volumes:
+  agent-state:
+  agent-socket:
+  runner-data:
+  daemon-data:
+  staged-data:
+
+networks:
+  base101:
+    external: true
+    name: base101_default

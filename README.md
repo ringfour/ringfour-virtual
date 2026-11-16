@@ -1,0 +1,64 @@
+# Ringfour Virtual
+
+The device-side development stack for a simulated Base101. Base101 owns the
+robot model, ROS graph, and simulated profile. This project pins Base101 as a
+Git submodule and builds the Ringfour Agent, SDK input, daemon, and Runner from
+their source checkouts. It has no source, package, Docker build, or database
+dependency on the Platform API. The daemon connects to the API using the
+documented device protocol at `PLATFORM_API_URL`.
+
+## One-time setup
+
+From this repository:
+
+```sh
+git submodule update --init --recursive
+cd dependencies/base101
+pixi install
+pixi run setup
+```
+
+Base101's first setup builds its ROS/MuJoCo workspace. Keep the simulator
+running in its own terminal:
+
+```sh
+cd dependencies/base101
+pixi run up
+pixi run sim base
+```
+
+The simulator creates the `base101_default` Docker network. In another
+terminal, start the Platform server from `../platform` with `./up.sh`. Then
+start the device side here:
+
+```sh
+./up.sh
+docker compose -f compose.yaml logs -f agent daemon runner
+```
+
+`./up.sh` builds Agent with the SDK source as its named build context, and
+builds daemon and Runner from the Platform app directories. It generates a
+private local Runner token in the ignored `.env` file. Configure
+`PLATFORM_API_URL` in that file only if the server is not at
+`http://host.docker.internal:8080`.
+
+Create/enroll the simulated robot through the normal Platform CLI flow; this
+stack does not bypass Auth0 or organization authorization. The Agent uses
+Base101's `profiles/base101.yaml` and ROS domain 187. Its socket is shared only
+with Runner. The daemon is reachable on localhost:8081 and its read-only status
+page on localhost:8083. The simulator dashboard is at localhost:8890.
+
+Stop the Ringfour device side with `./down.sh`. Stop Base101 separately with
+`cd dependencies/base101 && pixi run sim-stop && pixi run down`. Volumes are
+kept by default; `./down.sh -v` deletes the device-side state.
+
+## Boundary
+
+The API/server stack remains under `platform/infra/server`. It does not build
+or run Agent, Runner, daemon, or Base101. The device-side services in this
+project use only published HTTP/WebSocket protocols across that boundary.
+There is no shared source tree, package reference, or Docker network between
+the API and device-side Compose projects.
+
+The local simulator validates development workflows; it does not satisfy
+hardware/ROS acceptance gates that explicitly require a physical device.
