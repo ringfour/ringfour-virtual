@@ -3,6 +3,15 @@ name: ringfour-virtual
 # Device-side stack only. The API is reached through PLATFORM_API_URL and is
 # not built, imported, or linked into any of these images.
 services:
+  agent-socket-permissions:
+    image: ringfour-agent:local
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["chown -R 1000:1000 /run/robocore && chmod 0770 /run/robocore"]
+    volumes:
+      - agent-socket:/run/robocore
+    restart: "no"
+
   agent:
     image: ringfour-agent:local
     build:
@@ -36,6 +45,9 @@ services:
       - "127.0.0.1:10101:10101"
     restart: unless-stopped
     networks: [base101]
+    depends_on:
+      agent-socket-permissions:
+        condition: service_completed_successfully
 
   runner:
     image: ringfour-runner:local
@@ -53,6 +65,9 @@ services:
     expose: ["8082"]
     restart: unless-stopped
     networks: [base101]
+    depends_on:
+      agent-socket-permissions:
+        condition: service_completed_successfully
 
   daemon:
     image: ringfour-daemon:local
