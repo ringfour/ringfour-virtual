@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$root"
 for source in "$root/../ringfour-agent" "$root/../ringfour-sdk" \
               "$root/../platform/apps/daemon" "$root/../platform/apps/runner"; do
   if [[ ! -d "$source" ]]; then
@@ -31,4 +32,11 @@ if [[ ! -s "$root/.env" ]]; then
   (umask 077; printf 'RUNNER_AUTH_TOKEN=%s\n' "$token" > "$root/.env")
 fi
 
-exec docker compose --project-directory "$root" -f "$root/compose.yaml" up -d --build "$@"
+docker buildx bake -f compose.yaml \
+  --allow "fs.read=$root/../ringfour-agent" \
+  --allow "fs.read=$root/../ringfour-sdk" \
+  --allow "fs.read=$root/../platform/apps/daemon" \
+  --allow "fs.read=$root/../platform/apps/runner" \
+  --load
+
+exec docker compose --project-directory "$root" -f "$root/compose.yaml" up -d "$@"

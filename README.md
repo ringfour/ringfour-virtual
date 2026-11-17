@@ -36,9 +36,11 @@ start the device side here:
 docker compose -f compose.yaml logs -f agent daemon runner
 ```
 
-`./up.sh` builds Agent with the SDK source as its named build context, and
-builds daemon and Runner from the Platform app directories. It generates a
-private local Runner token in the ignored `.env` file. Configure
+`./up.sh` uses Buildx Bake to build Agent with the SDK source as its named
+build context, and daemon and Runner from the Platform app directories. It
+grants read access only to those four sibling source folders, as required by
+recent Buildx versions. It generates a private local Runner token in the
+ignored `.env` file. Configure
 `PLATFORM_API_URL` in that file only if the server is not at
 `http://host.docker.internal:8080`.
 
