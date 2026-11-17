@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$root"
 for source in "$root/../ringfour-agent" "$root/../ringfour-sdk" \
-              "$root/../platform/apps/daemon" "$root/../platform/apps/runner"; do
+              "$root/../ringfour-platform/apps/daemon" "$root/../ringfour-platform/apps/runner"; do
   if [[ ! -d "$source" ]]; then
     echo "Required sibling source checkout is missing: $source" >&2
     exit 1
@@ -35,8 +35,8 @@ fi
 docker buildx bake -f compose.yaml \
   --allow "fs.read=$root/../ringfour-agent" \
   --allow "fs.read=$root/../ringfour-sdk" \
-  --allow "fs.read=$root/../platform/apps/daemon" \
-  --allow "fs.read=$root/../platform/apps/runner" \
+  --allow "fs.read=$root/../ringfour-platform/apps/daemon" \
+  --allow "fs.read=$root/../ringfour-platform/apps/runner" \
   --load
 
 exec docker compose --project-directory "$root" -f "$root/compose.yaml" up -d "$@"

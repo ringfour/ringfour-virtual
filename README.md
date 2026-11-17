@@ -28,7 +28,7 @@ pixi run sim base
 ```
 
 The simulator creates the `base101_default` Docker network. In another
-terminal, start the Platform server from `../platform` with `./up.sh`. Then
+terminal, start the Platform server from `../ringfour-platform` with `./up.sh`. Then
 start the device side here:
 
 ```sh
@@ -46,9 +46,12 @@ ignored `.env` file. Configure
 
 Create/enroll the simulated robot through the normal Platform CLI flow; this
 stack does not bypass Auth0 or organization authorization. The Agent uses
-Base101's `profiles/base101.yaml` and ROS domain 187. Its socket is shared only
-with Runner. The daemon is reachable on localhost:8081 and its read-only status
-page on localhost:8083. The simulator dashboard is at localhost:8890.
+Base101's `profiles/base101.yaml` and ROS domain 187. Runner connects to the
+Agent over the Compose network at `ws://agent:10101`; the same TCP listener is
+published on localhost:10101 for local tools. No socket volume or permission
+initializer is needed. The daemon is reachable on localhost:8081 and its
+read-only status page on localhost:8083. The simulator dashboard is at
+localhost:8890.
 
 Stop the Ringfour device side with `./down.sh`. Stop Base101 separately with
 `cd dependencies/base101 && pixi run sim-stop && pixi run down`. Volumes are
@@ -56,7 +59,7 @@ kept by default; `./down.sh -v` deletes the device-side state.
 
 ## Boundary
 
-The API/server stack remains under `platform/infra/server`. It does not build
+The API/server stack remains under `ringfour-platform/infra/server`. It does not build
 or run Agent, Runner, daemon, or Base101. The device-side services in this
 project use only published HTTP/WebSocket protocols across that boundary.
 There is no shared source tree, package reference, or Docker network between

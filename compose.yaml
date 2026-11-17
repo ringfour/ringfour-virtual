@@ -3,15 +3,6 @@ name: ringfour-virtual
 # Device-side stack only. The API is reached through PLATFORM_API_URL and is
 # not built, imported, or linked into any of these images.
 services:
-  agent-socket-permissions:
-    image: ringfour-agent:local
-    user: "0:0"
-    entrypoint: ["/bin/sh", "-ec"]
-    command: ["chown -R 1000:1000 /run/robocore && chmod 0770 /run/robocore"]
-    volumes:
-      - agent-socket:/run/robocore
-    restart: "no"
-
   agent:
     image: ringfour-agent:local
     build:
@@ -32,7 +23,11 @@ services:
       - --profile
       - /etc/ringfour/profile.yaml
       - --socket
-      - /run/robocore/agent.sock
+      - none
+      - --host
+      - 0.0.0.0
+      - --port
+      - "10101"
       - --audit-dir
       - /var/lib/ringfour/audit
       - --state-dir
@@ -40,39 +35,33 @@ services:
     volumes:
       - ./dependencies/base101/profiles/base101.yaml:/etc/ringfour/profile.yaml:ro
       - agent-state:/var/lib/ringfour
-      - agent-socket:/run/robocore
     ports:
       - "127.0.0.1:10101:10101"
     restart: unless-stopped
     networks: [base101]
-    depends_on:
-      agent-socket-permissions:
-        condition: service_completed_successfully
 
   runner:
     image: ringfour-runner:local
     build:
-      context: ../platform/apps/runner
+      context: ../ringfour-platform/apps/runner
       dockerfile: Dockerfile
     environment:
       RUNNER_AUTH_TOKEN: ${RUNNER_AUTH_TOKEN:?Run ./up.sh to create the local token}
+      RINGFOUR_AGENT_URL: ws://agent:10101
       RUNNER_STAGE_DIR: /staged
       RUNNER_LOGBOOK_URL: http://daemon:8081
     volumes:
       - runner-data:/data
       - staged-data:/staged:ro
-      - agent-socket:/run/robocore:ro
     expose: ["8082"]
     restart: unless-stopped
     networks: [base101]
-    depends_on:
-      agent-socket-permissions:
-        condition: service_completed_successfully
+    depends_on: [agent]
 
   daemon:
     image: ringfour-daemon:local
     build:
-      context: ../platform/apps/daemon
+      context: ../ringfour-platform/apps/daemon
       dockerfile: Dockerfile
     environment:
       DAEMON_DB_PATH: /data/ringfour.db
@@ -93,7 +82,6 @@ services:
 
 volumes:
   agent-state:
-  agent-socket:
   runner-data:
   daemon-data:
   staged-data:
