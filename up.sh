@@ -35,6 +35,12 @@ if [[ ! -s "$root/.env" ]]; then
   (umask 077; printf 'RUNNER_AUTH_TOKEN=%s\n' "$token" > "$root/.env")
 fi
 
+# The image may run under emulation; report the deployment engine's platform.
+engine_platform="$(docker info --format '{{.OSType}} {{.Architecture}}')"
+read -r engine_os engine_architecture <<< "$engine_platform"
+export RINGFOUR_ENGINE_OS="${RINGFOUR_ENGINE_OS:-$engine_os}"
+export RINGFOUR_ENGINE_ARCHITECTURE="${RINGFOUR_ENGINE_ARCHITECTURE:-$engine_architecture}"
+
 wheel_dir="$(mktemp -d /tmp/ringfour-wheels.XXXXXX)"
 trap 'rm -rf -- "$wheel_dir"' EXIT
 sdk_epoch="$(git -C "$root/../ringfour-sdk" show -s --format=%ct HEAD)"

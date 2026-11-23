@@ -28,6 +28,13 @@ fi
 count="$1"
 shift
 
+# Export once for all numbered Compose projects, including those that reuse
+# images instead of invoking up.sh.
+engine_platform="$(docker info --format '{{.OSType}} {{.Architecture}}')"
+read -r engine_os engine_architecture <<< "$engine_platform"
+export RINGFOUR_ENGINE_OS="${RINGFOUR_ENGINE_OS:-$engine_os}"
+export RINGFOUR_ENGINE_ARCHITECTURE="${RINGFOUR_ENGINE_ARCHITECTURE:-$engine_architecture}"
+
 echo "Building the shared simulator images"
 docker build \
   --target runtime \

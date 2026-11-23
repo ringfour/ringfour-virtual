@@ -61,6 +61,23 @@ The daemon is reachable on localhost:8081 and its
 read-only status page on localhost:8083. The simulator dashboard is at
 localhost:8890.
 
+### App capability inventory
+
+The Daemon reads the real Agent hello at the instance-specific Agent network
+alias and reports its profile, capabilities and named instances over the
+enrolled machine connection. `up.sh` and `upn.sh` read the active deployment
+engine's OS/architecture with `docker info` and pass them to the Daemon; its
+container architecture is not used as a substitute. Optional
+`RINGFOUR_ENGINE_NATIVE_FACTS` is a comma-separated list of operator-verified
+host prerequisites. Starting Compose directly without engine platform values
+leaves App reporting disabled. Existing legacy execution continues as before.
+
+After the AP-02 Platform reset, existing device credentials refer to discarded
+robot records. Re-enroll through the documented pairing workflow before
+expecting inventory reports. See the Platform `docs/human-testing/AP-03.md`.
+If the Platform Adminer viewer is running on localhost:8083, use
+`RINGFOUR_STATUS_HOST_PORT=8085 ./up.sh -d` to avoid the status-page port conflict.
+
 Stop the Ringfour device side with `./down.sh`. Stop Base101 separately with
 `cd dependencies/base101 && pixi run sim-stop && pixi run down`. Volumes are
 kept by default; `./down.sh -v` deletes the device-side state.
