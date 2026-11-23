@@ -11,7 +11,7 @@ services:
       additional_contexts:
         sdk: ../ringfour-sdk
     environment:
-      ROS_DOMAIN_ID: "187"
+      ROS_DOMAIN_ID: "${RINGFOUR_ROS_DOMAIN_ID:-187}"
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
       ROS_LOCALHOST_ONLY: "0"
       HOME: /var/lib/ringfour
@@ -28,17 +28,23 @@ services:
       - 0.0.0.0
       - --port
       - "10101"
+      - --trusted-tcp
       - --audit-dir
       - /var/lib/ringfour/audit
       - --state-dir
       - /var/lib/ringfour/state
+      - --ros-args
+      - -p
+      - use_sim_time:=true
     volumes:
       - ./dependencies/base101/profiles/base101.yaml:/etc/ringfour/profile.yaml:ro
       - agent-state:/var/lib/ringfour
     ports:
-      - "127.0.0.1:10101:10101"
+      - "127.0.0.1:${RINGFOUR_AGENT_HOST_PORT:-10101}:10101"
     restart: unless-stopped
-    networks: [base101]
+    networks:
+      base101:
+        aliases: ["${RINGFOUR_AGENT_NETWORK_ALIAS:-agent}"]
 
   runner:
     image: ringfour-runner:local
@@ -47,15 +53,20 @@ services:
       dockerfile: Dockerfile
     environment:
       RUNNER_AUTH_TOKEN: ${RUNNER_AUTH_TOKEN:?Run ./up.sh to create the local token}
-      RINGFOUR_AGENT_URL: ws://agent:10101
+      RUNNER_UI_PORT: ${RUNNER_UI_PORT:-7860}
+      RINGFOUR_AGENT_URL: ws://${RINGFOUR_AGENT_NETWORK_ALIAS:-agent}:10101
       RUNNER_STAGE_DIR: /staged
-      RUNNER_LOGBOOK_URL: http://daemon:8081
+      RUNNER_LOGBOOK_URL: http://${RINGFOUR_DAEMON_NETWORK_ALIAS:-daemon}:8081
     volumes:
       - runner-data:/data
       - staged-data:/staged:ro
     expose: ["8082"]
+    ports:
+      - "127.0.0.1:${RINGFOUR_UI_HOST_PORT:-7860}:${RUNNER_UI_PORT:-7860}"
     restart: unless-stopped
-    networks: [base101]
+    networks:
+      base101:
+        aliases: ["${RINGFOUR_RUNNER_NETWORK_ALIAS:-runner}"]
     depends_on: [agent]
 
   daemon:
@@ -65,20 +76,25 @@ services:
       dockerfile: Dockerfile
     environment:
       DAEMON_DB_PATH: /data/ringfour.db
-      RUNNER_URL: http://runner:8082
+      RUNNER_URL: http://${RINGFOUR_RUNNER_NETWORK_ALIAS:-runner}:8082
       RUNNER_AUTH_TOKEN: ${RUNNER_AUTH_TOKEN:?Run ./up.sh to create the local token}
       RUNNER_STAGE_DIR: /staged
       PLATFORM_API_URL: ${PLATFORM_API_URL:-http://host.docker.internal:8080}
       RINGFOUR_STATUS_HOST: 0.0.0.0
+      RINGFOUR_LOCAL_DEV_ENABLED: "true"
+      RINGFOUR_LOCAL_DEV_URL: ${RINGFOUR_LOCAL_DEV_URL:-https://127.0.0.1:8084}
     volumes:
       - daemon-data:/data
       - staged-data:/staged
     ports:
-      - "127.0.0.1:8081:8081"
-      - "127.0.0.1:8083:8083"
+      - "127.0.0.1:${RINGFOUR_DAEMON_HOST_PORT:-8081}:8081"
+      - "127.0.0.1:${RINGFOUR_STATUS_HOST_PORT:-8083}:8083"
+      - "127.0.0.1:${RINGFOUR_LOCAL_DEV_HOST_PORT:-8084}:8084"
     depends_on: [runner]
     restart: unless-stopped
-    networks: [base101]
+    networks:
+      base101:
+        aliases: ["${RINGFOUR_DAEMON_NETWORK_ALIAS:-daemon}"]
 
 volumes:
   agent-state:
@@ -89,4 +105,4 @@ volumes:
 networks:
   base101:
     external: true
-    name: base101_default
+    name: ${BASE101_NETWORK_NAME:-base101_default}

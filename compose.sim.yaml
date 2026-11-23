@@ -1,0 +1,19 @@
+services:
+  simulator:
+    image: base101:jazzy
+    build:
+      context: ./dependencies/base101
+      dockerfile: docker/Dockerfile.sim
+    init: true
+    environment:
+      ROS_DOMAIN_ID: "${RINGFOUR_ROS_DOMAIN_ID:-187}"
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      MUJOCO_GL: egl
+      EGL_PLATFORM: surfaceless
+    command:
+      - ros2
+      - launch
+      - base101_mujoco
+      - mujoco.launch.py
+      - arm:=false
+    restart: unless-stopped
